@@ -1,0 +1,731 @@
+newPackage("ResonanceVarieties",
+    Headline => "Computes combinatorially the first resonance variety of a hyperplane arrangement",
+    Version => "1.0",
+    Date => "November 2026",
+    Authors => {{Name => "Marco Bagnara", Email => "mbagnar@uwo.ca"}},
+    AuxiliaryFiles => false,
+    DebuggingMode => true,
+    PackageImports => {"HyperplaneArrangements"}
+)
+
+export {
+    "structureTheorem", "separateComponents", "localComponents",
+    "localComponentsTheorem", "equiPartition", "Connected", "allConnected",
+    "subarrangementPoints", "baseLocus", "isNet", "findNets",
+    "noBaseLocus", "netIdeal", "nonLocalComponentsFlat", "extendedOS", "aomotoDiff",
+    "firstResonance", "nonLocalComponentsTheorem"
+    }
+
+-- AUXILIARY HEADERS (not exported)
+constantMatrix = method();
+kCandidates = method();
+divisorsOf = method();
+rowConstant = method();
+eqWeight = method();
+allEqual = method();
+isLocalComp = method();
+idealMember = method();
+
+-- MAIN HEADERS
+structureTheorem = method(Options => {Verbose => false});
+separateComponents = method();
+localComponents = method();
+localComponentsTheorem = method();
+equiPartition = method();
+Connected = method();
+allConnected = method();
+subarrangementPoints = method();
+baseLocus = method();
+isNet = method();
+findNets = method();
+noBaseLocus = method();
+netIdeal = method();
+nonLocalComponentsFlat = method();
+extendedOS = method();
+aomotoDiff = method();
+firstResonance = method();
+nonLocalComponentsTheorem = method();
+
+-------------- AUXILIARY FUNCTIONS ---------------------
+
+idealMember (Ideal,
+    List) := (I, L) -> any(L, J -> I == J);
+
+isLocalComp (Ideal) := I -> (
+    R := ring I;
+    S := select(toList(0..numgens R - 1), i -> (R_i) % I != 0);
+    dim I == #S - 1
+);
+
+allEqual (List) := L -> (
+    f := first L;
+    all(L, X -> X == f)
+);
+
+eqWeight (List) := Part -> allEqual apply(Part, X -> #X);
+
+rowConstant (Matrix) := M -> all(entries M, row -> allEqual row);
+
+divisorsOf (ZZ) := N -> select(toList(1..N), n -> N % n == 0);
+
+kCandidates (ZZ) := N -> select(divisorsOf N, k -> k >= 3 and k <= N // 2);
+
+constantMatrix (Matrix, ZZ) := (M, k) -> all(flatten entries M, x -> x == k);
+
+----------- MAIN FUNCTIONS -----------------------------
+
+-- Aomoto differential
+
+extendedOS (Arrangement) := A -> (
+
+    J := orlikSolomon(A);
+    E := ring J;
+
+    a := getSymbol "a";
+    e := getSymbol "e";
+    
+    
+    n := numgens E;
+    R := QQ[a_1..a_n, e_1..e_n,    
+        Degrees => {n:{1,0}, n:{0,1}},
+        SkewCommutative => toList(n..2*n-1)];
+
+    phi := map(R, E, apply(n, i ->R_(n+i)));
+
+    return R / phi(J);
+);
+
+aomotoDiff (ZZ, Arrangement) := (Deg, Arrangement) -> (
+
+    OS := extendedOS(Arrangement);
+
+    B0 := basis({0,Deg}, OS);
+    B1 := basis({0,Deg+1}, OS);
+
+    n := (numgens OS)//2;
+
+    a := sum(n, i -> OS_i * OS_(n+i));
+
+    evars := apply(n, i -> OS_(n+i));
+
+    P := QQ[take(gens OS, n)]; 
+
+    dp := sub(last coefficients(a * B0, Variables => evars, Monomials => B1), P);
+
+    return dp;
+);
+
+-- first resonance variety using minors
+
+firstResonance (Arrangement) := Arrangement -> (
+
+    d := aomotoDiff(1, Arrangement);
+
+    n := min(numRows d, numColumns d);
+        
+    return decompose minors(n-1, d);
+);
+
+-- theorem verifications
+
+structureTheorem (List) := opts -> Components -> (
+    ComponentsRing := ring first Components;
+    AllLinear := all(Components, I -> all(flatten entries gens I, x -> first degree x == 1));
+    AllContained := all(Components, I -> (sum gens ComponentsRing) % I == 0);
+    DimensionTwo := all(Components, I -> dim I >= 2);
+    O := ideal vars ComponentsRing;
+    IntersectionAtO := all(subsets(Components, 2), P -> P#0 + P#1 == O);
+    if opts.Verbose then (
+        print("All the components are linear: " | toString AllLinear);
+        print("All components are contained in the subspace sum(a_i) = 0: " | toString AllContained);
+        print("All components have dimension at least 2: " | toString DimensionTwo);
+        print("Two components intersect only in the origin: " | toString IntersectionAtO);
+    );
+    AllLinear and AllContained and DimensionTwo and IntersectionAtO
+);
+
+localComponentsTheorem (List, List) := (Flats, Components) -> (
+
+    ComponentsRing := ring first Components;
+    LocComponents := localComponents(ComponentsRing, Flats);
+    LocComponentsVar := first separateComponents Components;
+    FirstInclusion := all(LocComponents, I -> idealMember(I, Components));
+    SecondInclusion := all(LocComponentsVar, I -> idealMember(I, LocComponents));
+
+    return FirstInclusion and SecondInclusion;
+);
+
+nonLocalComponentsTheorem (List, List, List) := (Flats, AllLines, Components) -> (
+
+    ComponentsRing := ring first Components;
+
+    NonLocalComponents := nonLocalComponentsFlat(ComponentsRing, AllLines, Flats);
+    NonLocCompVar := last separateComponents Components;
+
+    FirstInclusion := all(NonLocalComponents, I -> idealMember(I, Components));
+    SecondInclusion := all(NonLocCompVar, I-> idealMember(I, NonLocalComponents));
+
+    return FirstInclusion and SecondInclusion;
+);
+
+separateComponents (List) := Components -> (
+    LocalComponentList := {};
+    NonLocalComponentList := {};
+    for I in Components do (
+        if isLocalComp I then LocalComponentList = append(LocalComponentList, I)
+        else NonLocalComponentList = append(NonLocalComponentList, I);
+    );
+    (LocalComponentList, NonLocalComponentList)
+);
+
+localComponents (Ring, List) := (R, Flats) -> (
+    PList := apply(Flats, Y -> toList Y);
+    LocalComponentPoints := select(PList, X -> #X > 2);
+    Indexes := toList(0..numgens R - 1);
+    localComponentIdeal := X -> ideal(
+        apply(select(Indexes, i -> not member(i, X)), i -> R_i) | {sum(X, i -> R_i)});
+    apply(LocalComponentPoints, localComponentIdeal)
+);
+
+equiPartition (List, ZZ) := (ListToPart, NumberOfClasses) -> (
+    if NumberOfClasses == 1 then return {{ListToPart}};
+    ElementsPerClass := (#ListToPart) // NumberOfClasses;
+    FirstElement := first ListToPart;
+    flatten apply(subsets(drop(ListToPart, 1), ElementsPerClass - 1), X -> (
+        FirstClass := {FirstElement} | X;
+        OtherElements := sort toList(set ListToPart - set FirstClass);
+        apply(equiPartition(OtherElements, NumberOfClasses - 1), Y -> {FirstClass} | Y)
+    ))
+);
+
+Connected (List, List, List) := (Class, BaseLocus, Flats) -> (
+    Chain := {first Class};
+    Temp := {first Class};
+    while #Temp > 0 do (
+        H1 := first Temp;
+        Temp = drop(Temp, 1);
+        for H2 in Class do (
+            if not member(H2, Chain) then (
+                Y := first select(Flats, X -> member(H1, X) and member(H2, X));
+                if not member(Y, BaseLocus) then (
+                    Chain = append(Chain, H2);
+                    Temp = append(Temp, H2);
+                )
+            )
+        )
+    );
+    (#Chain == #Class, Chain)
+);
+
+allConnected (List, List, List) := (ClassList, BaseLocus, Flats) ->
+    all(ClassList, X -> first Connected(X, BaseLocus, Flats));
+
+subarrangementPoints (List, List) := (LineList, Flats) -> (
+    LineSet := set LineList;
+    select(apply(Flats, X -> X * LineSet), Y -> #Y >= 2)
+);
+
+baseLocus (List, List) := (ClassList, PointList) -> (
+    linesPerClass := Y -> apply(ClassList, C -> #(Y * set C));
+    multiP := Y -> #select(linesPerClass Y, X -> X > 0) >= 2;
+    select(PointList, multiP)
+);
+
+isNet (List, List, List) := (LineList, ClassList, Flats) -> (
+    PointsB := subarrangementPoints(LineList, Flats);
+    BL := baseLocus(ClassList, PointsB);
+    if BL == {} then return false;
+    Balance := apply(BL, Y -> apply(ClassList, C -> #(Y * set C)));
+    (#ClassList >= 3) and rowConstant matrix Balance
+        and allConnected(ClassList, BL, PointsB) and eqWeight ClassList
+);
+
+findNets (List, List) := (AllLines, Flats) -> (
+    FoundNets := {};
+    for m from 6 to #AllLines do (
+        for k in kCandidates m do (
+            for B in subsets(AllLines, m) do (
+                for Part in equiPartition(B, k) do (
+                    if isNet(B, Part, Flats) then FoundNets = append(FoundNets, (B, Part));
+                )
+            )
+        )
+    );
+    FoundNets
+);
+
+noBaseLocus (List, Sequence, List, List) := (AllLines, OneNet, BaseLocus, Flats) -> (
+    OutsideLines := toList(set AllLines - set OneNet#0);
+    if OutsideLines == {} then return null;
+    BaseFlatsA := apply(BaseLocus, P -> first select(Flats, X -> isSubset(P, X)));
+    matrix apply(OutsideLines, L -> apply(BaseFlatsA, P -> #(set {L} * P)))
+);
+
+netIdeal (Ring, List, Sequence) := (R, AllLines, OneNet) -> (
+    SubArrangement := OneNet#0;
+    ClassList := OneNet#1;
+    NoSubarrangementGen := apply(select(AllLines, i -> not member(i, SubArrangement)), j -> R_j);
+    SameClassGen := flatten apply(ClassList, C -> apply(drop(C, 1), i -> R_(C#0) - R_i));
+    TotalGen := sum apply(ClassList, C -> R_(C#0));
+    ideal(NoSubarrangementGen | SameClassGen | {TotalGen})
+);
+
+nonLocalComponentsFlat (Ring, List, List) := (R, AllLines, Flats) -> (
+    FS := apply(Flats, X -> set toList X);
+    Nets := findNets(AllLines, FS);
+    NonLocalComponents := {};
+    for OneNet in Nets do (
+        PointsB := subarrangementPoints(OneNet#0, FS);
+        BL := baseLocus(OneNet#1, PointsB);
+        M := noBaseLocus(AllLines, OneNet, BL, FS);
+        if M === null or M == 0 then
+            NonLocalComponents = append(NonLocalComponents, netIdeal(R, AllLines, OneNet));
+    );
+    NonLocalComponents
+);
+
+beginDocumentation()
+doc ///
+  Key
+    ResonanceVarieties
+  Headline
+    first resonance variety of a hyperplane arrangement
+  Description
+    Text
+      Tools to verify the structure, local components and multinet theorems for the
+      first resonance variety of a central hyperplane arrangement with unit weights.
+  Subnodes
+    structureTheorem
+    separateComponents
+    localComponents
+    localComponentsTheorem
+    equiPartition
+    Connected
+    allConnected
+    subarrangementPoints
+    baseLocus
+    isNet
+    findNets
+    noBaseLocus
+    netIdeal
+    nonLocalComponentsFlat
+    extendedOS
+    aomotoDiff
+    firstResonance
+///
+
+doc ///
+    Key
+       firstResonance
+       (firstResonance, Arrangement)
+    Headline
+        it returns the irreducible components of the first resonance variety using the ideal of minors
+    Usage
+        L = firstResonance(A)
+    Inputs
+        A:Arrangement
+            the arrangement to compute the first resonnace variety of
+    Outputs
+        L:List
+            the lsit of irreducible componenets of the first resonance variety
+    Description
+        Text
+          Given an arrangement it returns the list of the irreducible components
+          of the first resonance variety
+///
+
+doc ///
+    Key
+       extendedOS
+       (extendedOS, Arrangement)
+    Headline
+        it returns the Orlik-Solomon algebra extended with variables
+    Usage
+        B = extendedOS A
+    Inputs
+        A:Arrangement
+            the arrangement to compute the Orlik-Solomon algebra of
+    Outputs
+        B:Ring
+            the ring with half of the generators with commutative product, and the other half with
+            skew-commutative product representing the Orlik-Solomon algebra of the arrangement
+    Description
+        Text
+          Given an arrangement it returns the Orlik-Solomon algebra extended with variables
+///
+
+doc ///
+
+    Key
+       aomotoDiff
+       (aomotoDiff, ZZ, Arrangement)
+    Headline
+        returns the matrix of the Aomoto differential from the given degree to the next one
+    Usage
+        aomotoDiff(k, A)
+    Inputs
+        k:ZZ
+            the degree of the source of the differential
+        A:Arrangement
+            the arrangement whose Orlik-Solomon algebra is used
+    Outputs
+        :Matrix
+            the matrix associated to the differential
+    Description
+        Text
+          Given an arrangement and a degree it returns the matrix of the differential
+          of the specified degree
+///
+
+doc ///
+
+    Key
+       nonLocalComponentsFlat
+       (nonLocalComponentsFlat, Ring, List, List)
+    Headline
+        it returns all the non local components of the resonance variety
+    Usage
+        nonLocalComponentsFlat(R, AllLines, Flats)
+    Inputs
+        R:Ring
+            the polynomial ring QQ[x_0..x_(n-1)] in which the ideals are written
+        AllLines:List
+            the set of all the hyperplanes in the arrangement
+        Flats:List
+            the list of the rank 2 flats of the arrangement
+    Outputs
+        :List
+            the ideals of the non local irreducible components of the first resonance variety
+    Description
+        Text
+          Given an arrangement it returns the non local components of the first resonance variety
+///
+
+doc ///
+
+    Key
+       netIdeal
+       (netIdeal, Ring, List, Sequence)
+    Headline
+       returns the irreducible component associated to a net
+    Usage
+        netIdeal(R, AllLines, OneNet)
+    Inputs
+        R:Ring
+            the polynomial ring QQ[x_0..x_(n-1)] in which the ideals are written
+        AllLines:List
+            the set of all the hyperplanes in the arrangement
+        OneNet:Sequence
+            a pair (Subarrangement, Partition) that is a one net
+    Outputs
+        :Ideal
+            return the ideal associated to the net
+    Description
+        Text
+          Given a net in the arrangement, it returns the ideal of the irreducible component associated to the net
+///
+
+doc ///
+
+    Key
+       noBaseLocus
+       (noBaseLocus, List, Sequence, List, List)
+    Headline
+       checks that no line outside the subarrangement of a net passes through its base locus
+    Usage
+        noBaseLocus(AllLines, OneNet, BaseLocus, Flats)
+    Inputs
+        AllLines:List
+            the set of all the hyperplanes in the arrangement
+        OneNet:Sequence
+            a pair (Subarrangement, Partition) that is a one net
+        BaseLocus:List
+            the list of points in the base locus
+        Flats:List
+            the list of flats of rank 2 of the arrangement
+    Outputs
+        :Matrix
+            entry (i,j) is 1 if the i-th outside line passes through the j-th base point, 0 otherwise; null if there are no outside lines
+    Description
+        Text
+          Given a net and its base locus it returns the incidence matrix between the lines outside of the subarrangement and the base points. The matrix is zero exactly when no outside line passes through the base locus
+///
+
+doc ///
+
+    Key
+       findNets
+       (findNets, List, List)
+    Headline
+       returns the list of the one nets associated to an arrangement
+    Usage
+       findNets(AllLines, Flats)
+    Inputs
+        AllLines:List
+            the indices of the hyperplanes of the arrangement
+        Flats:List
+            the rank 2 flats of the arrangement, each one a Set of indices
+    Outputs
+        :List
+            returns the list of all the one net of the arrangement
+    Description
+        Text
+           Given a hyperplane arrangement it returns the list of the possible nets in the arrangement
+///
+
+doc ///
+
+    Key
+       isNet
+       (isNet, List, List, List)
+    Headline
+       returns if the subarrangements is a onenet
+    Usage
+       isNet(LineList, ClassList, Flats)
+    Inputs
+        LineList:List
+            the set of hyperplane of the subarrangement
+        ClassList:List
+            a partition of the set of the subarrangement
+        Flats:List
+            the rank 2 flats of the whole arrangement (Sets of indices)
+    Outputs
+        :Boolean
+            return true if the subarrangement and the partition forms a one net
+    Description
+        Text
+            Given a subarrangement and a partition of the subarrangement it returns if they form a one
+            net and false otherwise
+///
+
+doc ///
+
+    Key
+       baseLocus
+       (baseLocus, List, List)
+    Headline
+       returns the base locus of the partition
+    Usage
+       baseLocus(ClassList, PointList)
+    Inputs
+        ClassList:List
+            is the partition associated to a onenet
+        PointList:List
+            flats of rank 2 of the subarrangement
+    Outputs
+        :List
+            return the base locus of the partition
+    Description
+        Text
+           Given a partition and a set of flats of rank 2 of the subarrangement it returns the base locus
+           that will be part of the onenet
+///
+
+doc ///
+
+    Key
+       subarrangementPoints
+       (subarrangementPoints, List, List)
+    Headline
+       returns the flats of rank 2 of a subarrangement
+    Usage
+       subarrangementPoints(LineList, Flats)
+    Inputs
+        LineList:List
+            the list of the hyperplane in the subarrangement
+        Flats:List
+            flats of rank 2 of the arrangement
+    Outputs
+        :List
+            return the list of the flats of rank 2 of the subarrangement
+    Description
+        Text
+            Given a subarrangement and the set of flats of rank 2 of the arrangement it returns the set
+            of flats of rank 2 of the subarrangement
+///
+
+doc ///
+
+    Key
+       allConnected
+       (allConnected, List, List, List)
+    Headline
+       returns if all the classes of a partition are connected through points outside of the base locus
+    Usage
+        allConnected(ClassList, BaseLocus, Flats)
+    Inputs
+        ClassList:List
+            the partition to check
+        BaseLocus:List
+            the set of points
+        Flats:List
+            the set of flats of rank 2 of the arrangement
+    Outputs
+        :Boolean
+          return true if all the class of the partition are connected through point outside the base locus
+    Description
+        Text
+            Given a partition, the base locus and the set of flats of rank 2 of the arrangement, it returns
+            true if all the classes of the partition satisfies the property as stated in the description of
+            the function Connected. False otherwise.
+///
+
+doc ///
+
+    Key
+       Connected
+       (Connected, List, List, List)
+    Headline
+       returns if a class is connected through points outside of the base locus
+    Usage
+        Connected(Class, BaseLocus, Flats)
+    Inputs
+        Class:List
+            the list to check the connectedness
+        BaseLocus:List
+            the set of points
+        Flats:List
+            the set of flats of rank 2 of the arrangements
+    Outputs
+        :Sequence
+           the couple where the first element is true if the class satisfy the property, and false otherwise
+           and the second element is the chain that satisfies the property
+    Description
+        Text
+            Given the list of flats, a class of the partition and the base locus, it returns true if in the
+            class there exists a chain of elements such that the intersection of an element and the
+            one after lies outside of the base locus. As a second element returns also the chain that
+            satisfies this property.
+///
+
+doc ///
+
+    Key
+       equiPartition
+       (equiPartition, List, ZZ)
+    Headline
+       create a partition of a given list
+    Usage
+        equiPartition(ListToPart, NumberOfClasses)
+    Inputs
+        ListToPart:List
+            the list to partition
+        NumberOfClasses:ZZ
+            the number of classes that we want in our partition
+    Outputs
+        :List
+            the list of all the possible partition with the given number of classes
+    Description
+        Text
+            Given a list and an integer generates all the possible partition with the given number of
+            classes and with every class with the same cardinality
+///
+
+doc ///
+
+    Key
+        localComponentsTheorem
+        (localComponentsTheorem, List, List)
+    Headline
+        verify the local components theorem
+    Usage
+        localComponentsTheorem(Flats, Components)
+    Inputs
+        Components:List
+            of the irreducible components of the resonance variety
+        Flats:List
+            of the flats of rank 2 of the arrangement
+    Outputs
+        :Boolean
+            true if the theorem holds, false otherwise
+    Description
+        Text
+            Verifies that the local components theorem holds
+///
+
+doc ///
+
+    Key
+        structureTheorem
+        (structureTheorem, List)
+    Headline
+        verify the structure theorem
+    Usage
+        structureTheorem Components
+        structureTheorem(Components, Verbose => true)
+    Inputs
+        Components:List
+            of the irreducible components of the ideal defining the resonance variety
+        Verbose => Boolean
+            if true it prints all the single checks
+    Outputs
+        :Boolean
+            true if the theorem holds, false otherwise
+    Description
+        Text
+            Given the list of components of the resonance variety, it verifies that the structure theorem
+            holds for the given list
+///
+
+doc ///
+    Key
+        [structureTheorem, Verbose]
+    Headline
+        print the single checks
+    Description
+        Text
+            If true, @TO structureTheorem@ prints the result of each of the four checks.
+///
+
+doc ///
+
+    Key
+        localComponents
+        (localComponents, Ring, List)
+    Headline
+        computes the local components starting from the poset of flats
+    Usage
+        localComponents(R, Flats)
+    Inputs
+        R:Ring
+            used as the ring to compute the ideal of the components
+        Flats:List
+            of the rank 2 flats of the arrangement
+    Outputs
+        :List
+            of the local components of the resonance variety
+    Description
+        Text
+            Given the list of the flats of rank 2 (points) of the arrangement it computes the local
+            components of the first resonance variety
+///
+
+doc ///
+
+    Key
+        separateComponents
+        (separateComponents, List)
+    Headline
+        separate local components and non local components
+    Usage
+        separateComponents(Components)
+    Inputs
+        Components:List
+            of the components of the resonance varieties
+    Outputs
+        :Sequence
+            pair (LocalComponents, NonLocalComponents) where LocalComponents is the list of local components
+            and NonLocalComponents is the list of non local components of the resonance varieties
+    Description
+        Text
+            Given the list of irreducible components of the ideal generating the resonance variety, separates
+            the local components and the non local ones.
+///
+end
+
+-- Things to add:
+-- 1. valutare piu verbosità in altri controlli dei teoremi
+-- 2. generalizzare a multinet con pesi diversi da 1 (valutare se tenere due funzioni separate, una per le ridotte e una generica,
+--    cosi se uno vuole lavorare in modo piu leggero su unesempio in cui bastano quelle ridotte puo usare direttamente quella).
+-- 3. aggiungere un tipo per le net
+-- 4. aggiungere metodo per generare una net dati dei dati di partenza (da partizione a base locus e vicenversa)
