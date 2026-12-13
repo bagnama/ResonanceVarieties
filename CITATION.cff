@@ -1,0 +1,19 @@
+cff-version: 1.2.0
+message: "If you use this software, please cite it as below."
+title: "ResonanceVarieties: a Macaulay2 package for the first resonance variety of hyperplane arrangements"
+type: software
+authors:
+  - family-names: "Bagnara"
+    given-names: "Marco"
+version: "1.5"
+date-released: "2026-12-12"
+license: GPL-3.0-or-later
+repository-code: "https://github.com/bagnama/ResonanceVarieties"
+abstract: "A Macaulay2 package that computes the first resonance variety of a central hyperplane arrangement, both from the minors of the Aomoto differential and combinatorially, from local components and reduced nets."
+keywords:
+  - Macaulay2
+  - hyperplane arrangements
+  - resonance varieties
+  - Orlik-Solomon algebra
+  - nets
+  - multinets
