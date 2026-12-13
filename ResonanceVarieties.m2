@@ -1,7 +1,8 @@
 newPackage("ResonanceVarieties",
     Headline => "Computes combinatorially the first resonance variety of a hyperplane arrangement",
-    Version => "1.0",
-    Date => "November 2026",
+    Version => "1.5",
+    Date => "December 2026",
+    HomePage => "https://github.com/bagnama/ResonanceVarieties",
     Authors => {{Name => "Marco Bagnara", Email => "mbagnar@uwo.ca"}},
     AuxiliaryFiles => false,
     DebuggingMode => true,
@@ -13,7 +14,7 @@ export {
     "localComponentsTheorem", "equiPartition", "Connected", "allConnected",
     "subarrangementPoints", "baseLocus", "isNet", "findNets",
     "noBaseLocus", "netIdeal", "nonLocalComponentsFlat", "extendedOS", "aomotoDiff",
-    "firstResonance", "nonLocalComponentsTheorem"
+    "firstResonance", "nonLocalComponentsTheorem",
     }
 
 -- AUXILIARY HEADERS (not exported)
@@ -25,6 +26,7 @@ eqWeight = method();
 allEqual = method();
 isLocalComp = method();
 idealMember = method();
+minimalIdeal = method();
 
 -- MAIN HEADERS
 structureTheorem = method(Options => {Verbose => false});
@@ -72,6 +74,22 @@ kCandidates (ZZ) := N -> select(divisorsOf N, k -> k >= 3 and k <= N // 2);
 
 constantMatrix (Matrix, ZZ) := (M, k) -> all(flatten entries M, x -> x == k);
 
+minimalIdeal (List) := (L) -> (
+
+    Ind := toList(0..#L-1);
+    Irr := {};
+            
+    for i in Ind do(
+        I := L#i;
+
+        Others := drop(L, {i, i});
+        Flag := not any(Others, J -> J != I and isSubset(J, I));
+        if Flag and not any(Irr, K -> K == I) then Irr = append(Irr, I);
+    );
+
+    return Irr;
+);
+
 ----------- MAIN FUNCTIONS -----------------------------
 
 -- Aomoto differential
@@ -95,9 +113,9 @@ extendedOS (Arrangement) := A -> (
     return R / phi(J);
 );
 
-aomotoDiff (ZZ, Arrangement) := (Deg, Arrangement) -> (
+aomotoDiff (ZZ, Arrangement) := (Deg, A) -> (
 
-    OS := extendedOS(Arrangement);
+    OS := extendedOS(A);
 
     B0 := basis({0,Deg}, OS);
     B1 := basis({0,Deg+1}, OS);
@@ -117,13 +135,11 @@ aomotoDiff (ZZ, Arrangement) := (Deg, Arrangement) -> (
 
 -- first resonance variety using minors
 
-firstResonance (Arrangement) := Arrangement -> (
+firstResonance (Arrangement) := A -> (
 
-    d := aomotoDiff(1, Arrangement);
-
-    n := min(numRows d, numColumns d);
+    d := aomotoDiff(1, A);
         
-    return decompose minors(n-1, d);
+    return decompose minors(numColumns d - 1, d);
 );
 
 -- theorem verifications
@@ -254,6 +270,7 @@ findNets (List, List) := (AllLines, Flats) -> (
     FoundNets
 );
 
+-- future deprecated
 noBaseLocus (List, Sequence, List, List) := (AllLines, OneNet, BaseLocus, Flats) -> (
     OutsideLines := toList(set AllLines - set OneNet#0);
     if OutsideLines == {} then return null;
@@ -273,15 +290,19 @@ netIdeal (Ring, List, Sequence) := (R, AllLines, OneNet) -> (
 nonLocalComponentsFlat (Ring, List, List) := (R, AllLines, Flats) -> (
     FS := apply(Flats, X -> set toList X);
     Nets := findNets(AllLines, FS);
-    NonLocalComponents := {};
+    IdealList := {};
+    -- NonLocalComponents := {};
+    
     for OneNet in Nets do (
-        PointsB := subarrangementPoints(OneNet#0, FS);
-        BL := baseLocus(OneNet#1, PointsB);
-        M := noBaseLocus(AllLines, OneNet, BL, FS);
-        if M === null or M == 0 then
-            NonLocalComponents = append(NonLocalComponents, netIdeal(R, AllLines, OneNet));
+        -- PointsB := subarrangementPoints(OneNet#0, FS);
+        -- BL := baseLocus(OneNet#1, PointsB);
+        IdealList = append(IdealList, netIdeal(R, AllLines, OneNet));
+        -- M := noBaseLocus(AllLines, OneNet, BL, FS);
+        -- if M === null or M == 0 then
+           -- NonLocalComponents = append(NonLocalComponents, netIdeal(R, AllLines, OneNet));
     );
-    NonLocalComponents
+
+    return minimalIdeal(IdealList);
 );
 
 beginDocumentation()
@@ -312,6 +333,31 @@ doc ///
     extendedOS
     aomotoDiff
     firstResonance
+    nonLocalComponentsTheorem
+///
+
+doc ///
+    Key
+        nonLocalComponentsTheorem
+        (nonLocalComponentsTheorem, List, List, List)
+    Headline
+        verify the multinet characterization of the non local components
+    Usage
+        nonLocalComponentsTheorem(Flats, AllLines, Components)
+    Inputs
+        Flats:List
+            of the flats of rank 2 of the arrangement
+        AllLines:List
+            of the indices of the hyperplanes of the arrangement
+        Components:List
+            of the irreducible components of the resonance variety, computed with minors
+    Outputs
+        :Boolean
+            true if the non local components computed combinatorially coincide with those in Components
+    Description
+        Text
+            Computes the non local components with @TO nonLocalComponentsFlat@ and checks that they
+            are exactly the non local components found in Components.
 ///
 
 doc ///
@@ -324,10 +370,10 @@ doc ///
         L = firstResonance(A)
     Inputs
         A:Arrangement
-            the arrangement to compute the first resonnace variety of
+            the arrangement to compute the first resonance variety of
     Outputs
         L:List
-            the lsit of irreducible componenets of the first resonance variety
+            the list of irreducible components of the first resonance variety
     Description
         Text
           Given an arrangement it returns the list of the irreducible components
@@ -729,3 +775,12 @@ end
 --    cosi se uno vuole lavorare in modo piu leggero su unesempio in cui bastano quelle ridotte puo usare direttamente quella).
 -- 3. aggiungere un tipo per le net
 -- 4. aggiungere metodo per generare una net dati dei dati di partenza (da partizione a base locus e vicenversa)
+--    Nome metodo: newNet
+--    Diverse versioni: Una che che prende in ingresso la il sottoarrangiamento, e la partizione e ritorna la net (calcola il base locus),
+--                      Una che prende in ingresso la partizione e il base locus e ritorna la net.
+--                      Valutare altre versioni.
+
+-- lavoriamo con le oneNet (net con tutti i pesi a uno)
+-- newNet (Subarrangemnt, Partizione):
+            -- clacolo il base locus
+            -- ritorno la net con il base locus
