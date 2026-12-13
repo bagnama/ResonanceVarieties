@@ -78,7 +78,6 @@ Documentation is available inside Macaulay2 with `viewHelp ResonanceVarieties` a
 - **Only nets with unit weights** (reduced nets) are searched. Non-local components coming from multinets with non-trivial weights are therefore missed. For example, for the arrangement B₃ the package finds 18 of the 19 components: the missing one is the essential component coming from a (3,4)-multinet with weights.
 - **`findNets` is exponential** in the number of hyperplanes. It is fast up to 9 lines (B₃ takes a few seconds) but becomes the bottleneck already for arrangements such as B₄ (16 lines). Improving it is planned work.
 - `extendedOS` and `aomotoDiff` work over QQ only.
-- The combinatorial method gives components that are guaranteed to be contained in R₁ only through the cited theorems; completeness for arrangements with non-reduced multinets is not covered.
 
 ## References
 
