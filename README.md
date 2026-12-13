@@ -93,7 +93,7 @@ To our knowledge, no other implementation of this combinatorial approach is avai
 
 ## Citation
 
-If you use this package in your work, please cite this repository (see `CITATION.cff` once available).
+If you use this package in your work, please cite this repository.
 
 ## License
 
