@@ -73,6 +73,24 @@ For A₃ one gets four local components (one for each triple point) and one non-
 
 Documentation is available inside Macaulay2 with `viewHelp ResonanceVarieties` after installing the package.
 
+# Examples
+
+Complete pipelines for three arrangements. Run each one from the root of the repository:
+
+```
+M2 --script examples/braid3.m2
+M2 --script examples/nonfano.m2
+M2 --script examples/ceva3.m2
+```
+
+| Script | Arrangement | Hyperplanes | Result |
+|---|---|---|---|
+| `braid3.m2` | braid arrangement A3 | 6 | 4 local + 1 non-local components; minors and combinatorial method, theorems verified |
+| `nonfano.m2` | non-Fano arrangement | 7 | 6 local + 3 non-local components; set `useMinors = false` to skip the slow computation with minors |
+| `ceva3.m2` | Ceva(3) arrangement over QQ(w), w^2+w+1=0 | 9 | 12 local + 4 non-local components; combinatorial method only (the ideal of minors is too large) |
+
+`--script` prints only what the script prints explicitly, so the scripts use `print` and `netList`.
+
 ## Known limitations
 
 - **Only nets with unit weights** (reduced nets) are searched. Non-local components coming from multinets with non-trivial weights are therefore missed. For example, for the arrangement B₃ the package finds 18 of the 19 components: the missing one is the essential component coming from a (3,4)-multinet with weights.
