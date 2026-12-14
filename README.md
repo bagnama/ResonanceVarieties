@@ -85,11 +85,11 @@ M2 --script examples/ceva3.m2
 
 | Script | Arrangement | Hyperplanes | Result |
 |---|---|---|---|
-| `braid3.m2` | braid arrangement A3 | 6 | 4 local + 1 non-local components; minors and combinatorial method, theorems verified |
-| `nonfano.m2` | non-Fano arrangement | 7 | 6 local + 3 non-local components; set `useMinors = false` to skip the slow computation with minors |
-| `ceva3.m2` | Ceva(3) arrangement over QQ(w), w^2+w+1=0 | 9 | 12 local + 4 non-local components; combinatorial method only (the ideal of minors is too large) |
+| `Braid3.m2` | braid arrangement A3 | 6 | 4 local + 1 non-local components; minors and combinatorial method, theorems verified |
+| `Non-Fano.m2` | non-Fano arrangement | 7 | 6 local + 3 non-local components; set `useMinors = false` to skip the slow computation with minors |
+| `Ceva3.m2` | Ceva(3) arrangement over QQ(w), w^2+w+1=0 | 9 | 12 local + 4 non-local components; combinatorial method only (the ideal of minors is too large) |
 
-`--script` prints only what the script prints explicitly, so the scripts use `print` and `netList`.
+`--script` prints only what the script prints explicitly, so the scripts use `print` and `netList`.n
 
 ## Known limitations
 
