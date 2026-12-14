@@ -69,18 +69,17 @@ nonLocalComponentsTheorem = method();
 
 -------------- AUXILIARY FUNCTIONS ---------------------
 
-idealMember (Ideal,
-    List) := (I, L) -> any(L, J -> I == J);
+idealMember (Ideal, List) := (I, L) -> any(L, J -> I == J);
 
 isLocalComp (Ideal) := I -> (
     R := ring I;
     S := select(toList(0..numgens R - 1), i -> (R_i) % I != 0);
-    dim I == #S - 1
+    return dim I == #S - 1;
 );
 
 allEqual (List) := L -> (
     f := first L;
-    all(L, X -> X == f)
+    return all(L, X -> X == f);
 );
 
 eqWeight (List) := Part -> allEqual apply(Part, X -> #X);
@@ -176,7 +175,7 @@ structureTheorem (List) := opts -> Components -> (
         print("All components have dimension at least 2: " | toString DimensionTwo);
         print("Two components intersect only in the origin: " | toString IntersectionAtO);
     );
-    AllLinear and AllContained and DimensionTwo and IntersectionAtO
+    return AllLinear and AllContained and DimensionTwo and IntersectionAtO;
 );
 
 localComponentsTheorem (List, List) := (Flats, Components) -> (
@@ -214,18 +213,28 @@ separateComponents (List) := Components -> (
 );
 
 localComponents (Ring, List) := (R, Flats) -> (
+
     PList := apply(Flats, Y -> toList Y);
+
     LocalComponentPoints := select(PList, X -> #X > 2);
+
     Indexes := toList(0..numgens R - 1);
+
     localComponentIdeal := X -> ideal(
         apply(select(Indexes, i -> not member(i, X)), i -> R_i) | {sum(X, i -> R_i)});
-    apply(LocalComponentPoints, localComponentIdeal)
+    
+    return apply(LocalComponentPoints, localComponentIdeal);
 );
 
+-- want something more readable
 equiPartition (List, ZZ) := (ListToPart, NumberOfClasses) -> (
+
     if NumberOfClasses == 1 then return {{ListToPart}};
+
     ElementsPerClass := (#ListToPart) // NumberOfClasses;
+
     FirstElement := first ListToPart;
+
     flatten apply(subsets(drop(ListToPart, 1), ElementsPerClass - 1), X -> (
         FirstClass := {FirstElement} | X;
         OtherElements := sort toList(set ListToPart - set FirstClass);
@@ -234,13 +243,18 @@ equiPartition (List, ZZ) := (ListToPart, NumberOfClasses) -> (
 );
 
 Connected (List, List, List) := (Class, BaseLocus, Flats) -> (
+
     Chain := {first Class};
     Temp := {first Class};
+
     while #Temp > 0 do (
         H1 := first Temp;
         Temp = drop(Temp, 1);
+        
         for H2 in Class do (
+
             if not member(H2, Chain) then (
+
                 Y := first select(Flats, X -> member(H1, X) and member(H2, X));
                 if not member(Y, BaseLocus) then (
                     Chain = append(Chain, H2);
@@ -249,75 +263,96 @@ Connected (List, List, List) := (Class, BaseLocus, Flats) -> (
             )
         )
     );
-    (#Chain == #Class, Chain)
+    return (#Chain == #Class, Chain);
 );
 
 allConnected (List, List, List) := (ClassList, BaseLocus, Flats) ->
     all(ClassList, X -> first Connected(X, BaseLocus, Flats));
 
 subarrangementPoints (List, List) := (LineList, Flats) -> (
+
     LineSet := set LineList;
-    select(apply(Flats, X -> X * LineSet), Y -> #Y >= 2)
+
+    PointsB := select(apply(Flats, X -> X * LineSet), Y -> #Y >= 2);
+
+    return PointsB;
 );
 
 baseLocus (List, List) := (ClassList, PointList) -> (
+    
     linesPerClass := Y -> apply(ClassList, C -> #(Y * set C));
     multiP := Y -> #select(linesPerClass Y, X -> X > 0) >= 2;
-    select(PointList, multiP)
+
+    return select(PointList, multiP);
 );
 
 isNet (List, List, List) := (LineList, ClassList, Flats) -> (
+
     PointsB := subarrangementPoints(LineList, Flats);
+
     BL := baseLocus(ClassList, PointsB);
+
     if BL == {} then return false;
+
     Balance := apply(BL, Y -> apply(ClassList, C -> #(Y * set C)));
-    (#ClassList >= 3) and rowConstant matrix Balance
-        and allConnected(ClassList, BL, PointsB) and eqWeight ClassList
+
+    return (#ClassList >= 3) and rowConstant matrix Balance and allConnected(ClassList, BL, PointsB) and eqWeight ClassList;
 );
 
 findNets (List, List) := (AllLines, Flats) -> (
+    
     FoundNets := {};
+
     for m from 6 to #AllLines do (
+
         for k in kCandidates m do (
+
             for B in subsets(AllLines, m) do (
+
                 for Part in equiPartition(B, k) do (
+
                     if isNet(B, Part, Flats) then FoundNets = append(FoundNets, (B, Part));
                 )
             )
         )
     );
-    FoundNets
+    return FoundNets;
 );
 
 noBaseLocus (List, Sequence, List, List) := (AllLines, OneNet, BaseLocus, Flats) -> (
+
     OutsideLines := toList(set AllLines - set OneNet#0);
+
     if OutsideLines == {} then return null;
+
     BaseFlatsA := apply(BaseLocus, P -> first select(Flats, X -> isSubset(P, X)));
-    matrix apply(OutsideLines, L -> apply(BaseFlatsA, P -> #(set {L} * P)))
+
+    M := matrix apply(OutsideLines, L -> apply(BaseFlatsA, P -> #(set {L} * P)));
+
+    return constantMatrix(M, 0);
 );
 
 netIdeal (Ring, List, Sequence) := (R, AllLines, OneNet) -> (
+    
     SubArrangement := OneNet#0;
     ClassList := OneNet#1;
+
     NoSubarrangementGen := apply(select(AllLines, i -> not member(i, SubArrangement)), j -> R_j);
     SameClassGen := flatten apply(ClassList, C -> apply(drop(C, 1), i -> R_(C#0) - R_i));
     TotalGen := sum apply(ClassList, C -> R_(C#0));
-    ideal(NoSubarrangementGen | SameClassGen | {TotalGen})
+
+    return ideal(NoSubarrangementGen | SameClassGen | {TotalGen});
 );
 
 nonLocalComponentsFlat (Ring, List, List) := (R, AllLines, Flats) -> (
+    
     FS := apply(Flats, X -> set toList X);
     Nets := findNets(AllLines, FS);
     IdealList := {};
-    -- NonLocalComponents := {};
-    
+
     for OneNet in Nets do (
-        -- PointsB := subarrangementPoints(OneNet#0, FS);
-        -- BL := baseLocus(OneNet#1, PointsB);
+
         IdealList = append(IdealList, netIdeal(R, AllLines, OneNet));
-        -- M := noBaseLocus(AllLines, OneNet, BL, FS);
-        -- if M === null or M == 0 then
-           -- NonLocalComponents = append(NonLocalComponents, netIdeal(R, AllLines, OneNet));
     );
 
     return minimalIdeal(IdealList);
