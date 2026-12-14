@@ -838,3 +838,5 @@ end
 -- newNet (Subarrangemnt, Partizione):
             -- clacolo il base locus
             -- ritorno la net con il base locus
+-- 5. uniformare nomi e notazioni
+-- 6. generalizzare ai matroidi
